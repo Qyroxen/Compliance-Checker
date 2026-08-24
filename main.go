@@ -1,29 +1,49 @@
-
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
+type Check struct {
+	ID       string
+	Name     string
+	Severity string
+	Pattern  string
+}
+
 func main() {
-	dir := "."
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
+	checks := []Check{
+		{"PCI-001", "No hardcoded passwords", "HIGH", "password"},
+		{"PCI-002", "No credit card patterns", "CRITICAL", "4[0-9]{12}"},
+		{"SOC-001", "Audit logging present", "MEDIUM", "log"},
+		{"GDPR-001", "No plain PII in logs", "HIGH", "email"},
+		{"HIPAA-001", "No patient data in comments", "CRITICAL", "patient"},
 	}
-	var n int
-	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: compliance-checker <file>")
+		return
+	}
+	f, err := os.Open(os.Args[1])
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+	defer f.Close()
+	var violations int
+	scanner := bufio.NewScanner(f)
+	ln := 0
+	for scanner.Scan() {
+		ln++
+		line := strings.ToLower(scanner.Text())
+		for _, c := range checks {
+			if strings.Contains(line, strings.ToLower(c.Pattern)) {
+				fmt.Printf("  [%s] %s (%s) at line %d\n", c.Severity, c.Name, c.ID, ln)
+				violations++
+			}
 		}
-		if strings.HasPrefix(info.Name(), ".") {
-			return nil
-		}
-		n++
-		fmt.Println(p)
-		return nil
-	})
-	fmt.Printf("%d file(s)\n", n)
+	}
+	fmt.Printf("\nCompliance scan: %d violations found in %d lines\n", violations, ln)
 }
